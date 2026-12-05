@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "vesnice",
+  "version": "${version}",
+  "name": "Vesnice",
+  "description": "Vesnice rostou v zonach vyznacenych OP hulkou.",
+  "authors": ["Daniel"],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": { "main": ["cz.daniel.vesnice.VesniceMod"] },
+  "depends": {
+    "fabricloader": ">=0.19.5",
+    "minecraft": ">=26.3 <26.4",
+    "fabric-api": "*",
+    "java": ">=25"
+  }
+}
