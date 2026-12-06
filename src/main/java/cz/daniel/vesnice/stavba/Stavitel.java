@@ -41,6 +41,9 @@ public final class Stavitel {
     private static final int PREFEROVANYCH = 3, MAX_POKUSU = 15;
     private static final int VESNICANU_NA_GOLEMA = 10, MAX_GOLEMU = 3;
     private static final int MAX_KANDIDATU = 800;
+    /** Kolik míst se nejvýš prověří za jedno hledání přes všechny budovy (plná zóna nesmí zaseknout tick). */
+    private static final int MAX_KANDIDATU_CELKEM = 2500;
+    private static int zbyvaKandidatu;
     private static final int MAX_DELKA_CESTY = 96;
     private static final int DOSAH_HLEDANI_CESTY = 48;
     private static final int SIRKA_CESTY = 3;
@@ -382,6 +385,7 @@ public final class Stavitel {
      * povoluje – a zkusí pár šablon, pro každou náhodné volné místo v zóně.
      */
     private static Optional<Stavba> najdi(MinecraftServer server, ServerLevel level, Zona z) {
+        zbyvaKandidatu = MAX_KANDIDATU_CELKEM;
         String typ = typVesnice(level, z.zvon());
         Random rnd = new Random(level.getRandom().nextLong());
         if (z.zalozit()) {
@@ -494,6 +498,7 @@ public final class Stavitel {
         else kandidati.sort(Comparator.comparingDouble(Kandidat::vzdalenost)); // náměstí: co nejblíž středu
         int uroven = s.uroven();
         for (int i = 0; i < kandidati.size() && i < MAX_KANDIDATU; i++) {
+            if (zbyvaKandidatu-- <= 0) break;
             Kandidat k = kandidati.get(i);
             int w = Stavba.sirka(k.r(), sx, sz), d = Stavba.hloubka(k.r(), sx, sz);
             List<Integer> zaklad = proverMisto(level, k.x(), k.z(), w, d, sy, uroven);

@@ -21,6 +21,7 @@ public final class Plan {
         int w = Stavba.sirka(st.rotace(), sx, sz), d = Stavba.hloubka(st.rotace(), sx, sz);
         BlockPos roh = st.roh();
         int uroven = st.urovenSablony(s); // vrstva šablony v úrovni terénu
+        BlockState povrch = zakladovyBlok.is(Blocks.SANDSTONE) ? Blocks.SAND.defaultBlockState() : Blocks.GRASS_BLOCK.defaultBlockState();
 
         // otočené bloky šablony
         Map<BlockPos, BlockState> dum = new HashMap<>();
@@ -35,6 +36,17 @@ public final class Plan {
                 nejnizsiPevny[i] = Math.min(nejnizsiPevny[i], o.getY());
             }
         }
+        // Vanilla šablony mají ve vrstvě terénu kolem domu hlínu (ve vanille na ni časem doroste tráva).
+        // Hlína, nad kterou nic plného není (dvorek, okraj), se rovnou položí jako tráva; pod podlahou zůstane hlína.
+        if (!zakladovyBlok.is(Blocks.SANDSTONE)) {
+            for (Map.Entry<BlockPos, BlockState> e : dum.entrySet()) {
+                if (e.getKey().getY() != uroven || !e.getValue().is(Blocks.DIRT)) continue;
+                BlockState nad = dum.get(e.getKey().above());
+                if (nad == null || !nad.isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)) {
+                    e.setValue(Blocks.GRASS_BLOCK.defaultBlockState());
+                }
+            }
+        }
 
         List<Krok> zaklad = new ArrayList<>(), vzduch = new ArrayList<>(), pevne = new ArrayList<>(), ostatni = new ArrayList<>();
         for (int x = 0; x < w; x++) {
@@ -44,13 +56,13 @@ public final class Plan {
                 // Základ: od terénu nahoru až po vrstvu terénu stavby (včetně), nebo po nejnižší blok šablony,
                 // když začíná níž. Vrstva terénu musí být plná i tam, kde v ní šablona nic nemá (u vanilla
                 // domů s vchodem ve vrstvě 0 leží terén pod šablonou) – jinak zůstane pod domem / schody díra.
-                int prazdny = nejnizsiPevny[i] == Integer.MAX_VALUE ? 1 : 0;
-                int strop = roh.getY() + Math.min(nejnizsiPevny[i] == Integer.MAX_VALUE ? Integer.MAX_VALUE - 1 : nejnizsiPevny[i], uroven + 1);
+                int strop = roh.getY() + Math.min(nejnizsiPevny[i], uroven + 1);
+                int povrchY = roh.getY() + uroven;
                 for (int y = teren + 1; y < strop; y++) {
-                    // vrch prázdného sloupce (dvorek, roh ohrady) je vidět – tráva, ne hlína
-                    boolean vrch = prazdny == 1 && y == strop - 1 && !zakladovyBlok.is(Blocks.SANDSTONE);
-                    zaklad.add(new Krok(new BlockPos(roh.getX() + x, y, roh.getZ() + z),
-                            vrch ? Blocks.GRASS_BLOCK.defaultBlockState() : zakladovyBlok, false));
+                    // vrstvu terénu šablona v tomhle sloupci nedefinuje (dvorek, roh ohrady, pod stříškou) –
+                    // je vidět, takže povrch jako okolí: tráva, v poušti písek; níž hlína / pískovec
+                    BlockState b = y == povrchY ? povrch : zakladovyBlok;
+                    zaklad.add(new Krok(new BlockPos(roh.getX() + x, y, roh.getZ() + z), b, false));
                 }
                 // nad úrovní terénu vše, co šablona nedefinuje, vyklidit (tráva, hrbol terénu)
                 for (int y = uroven + 1; y < sy; y++) {

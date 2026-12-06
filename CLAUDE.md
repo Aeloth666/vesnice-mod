@@ -31,6 +31,7 @@ Serverový Fabric mod pro Minecraft **26.3**: vanilla vesnice postupně staví n
 - `/vesnice typy <id> <skupiny…>` – které skupiny zóna staví (`vse` = všechny, výchozí). `/vesnice budova seznam|smazat|skupina`.
 - Všechny příkazy mají našeptávač (id zón, jména budov, skupiny).
 - Hledání: 3 budovy podle vah, pak zbytek náhodně, ohrady (animal_pen) až nakonec; záhony (accessory) nejsou budova (přeskočit budovy ≥ té, co se nevešla), max 15 pokusů. Plná zóna: další pokus za 20 s, 2, 5, pak každých 15 min; do logu jen první neúspěch.
+- Hlína ve vrstvě terénu šablony bez plného bloku nad sebou se klade jako tráva (vanilla ji nechává zarůst). Hledání místa: max 2500 kandidátů celkem za jedno hledání.
 - Úroveň terénu u vanilla šablon = vrstva POD jigsaw vchodem (vchod − 1), ale min. 0: domy/farmy s vchodem ve vrstvě 0 stojí přímo na zemi (zvednutí o blok jako ve vanille uživatel NECHCE – vypadalo to jako domy na hlíně). Vlastní budovy, zahrádky, náměstí = 0. Stavba si úroveň ukládá (pole `uroven`, staré stavby = Stavba.STARA). Vrstva terénu pod stavbou se zasype celá (vrch prázdného sloupce = tráva).
 - Květiny, vysoké květiny a sazenice = jako tráva (stavba je odstraní, nejsou překážka ani „povrch“). Po dostavění se přepočítá tvar bloků (ploty, zdi, tabule se napojí).
 - Železní golemi: po dostavění budovy doplnit do 1 + vesničanů/10 (max 3) v okruhu 48 od zvonu, spawn u zvonu na volném místě; existující golemi se počítají.
