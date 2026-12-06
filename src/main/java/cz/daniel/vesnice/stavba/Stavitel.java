@@ -141,6 +141,7 @@ public final class Stavitel {
 
     private static void dokonci(MinecraftServer server, ServerLevel level, ZonyData data, Stavba s, Sablona sab, List<Plan.Krok> plan) {
         dorovnejTvary(level, plan);
+        nasypTeren(level, s, sab);
         if (Sablona.jeNamesti(s.sablona())) {
             BlockPos zvon = s.roh().offset(Stavba.otoc(s.rotace(), Sablona.ZVON_NAMESTI, sab.velikost.getX(), sab.velikost.getZ()));
             data.dokonci(s, server.overworld().getGameTime());
@@ -542,6 +543,46 @@ public final class Stavitel {
             }
         }
         return List.of(zaklad);
+    }
+
+    /** Jak daleko od stavby se dosypává terén a o kolik nejvýš se smí jeden sloupec zvednout. */
+    private static final int NASEP_DOSAH = 3, NASEP_MAX = 4;
+
+    /**
+     * Náspy jako ve vanille („beard“): stavba stojí na nejvyšším místě půdorysu, takže na svahu by z nižší strany
+     * trčel holý základ. Kolem stavby se proto přírodní terén dosype do mírného svahu – v 1. pásu do výšky
+     * terénu pod stavbou, v každém dalším o blok níž. Mění jen přírodní povrch (ne cesty ani stavby)
+     * a jen sloupce, nad kterými je vzduch nebo tráva/květiny.
+     */
+    private static void nasypTeren(ServerLevel level, Stavba s, Sablona sab) {
+        int w = Stavba.sirka(s.rotace(), sab.velikost.getX(), sab.velikost.getZ());
+        int d = Stavba.hloubka(s.rotace(), sab.velikost.getX(), sab.velikost.getZ());
+        int x0 = s.roh().getX(), z0 = s.roh().getZ();
+        int zem = s.roh().getY() + s.urovenSablony(sab); // výška terénu pod stavbou
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (int x = x0 - NASEP_DOSAH; x < x0 + w + NASEP_DOSAH; x++) {
+            for (int z = z0 - NASEP_DOSAH; z < z0 + d + NASEP_DOSAH; z++) {
+                int dx = x < x0 ? x0 - x : Math.max(0, x - (x0 + w - 1));
+                int dz = z < z0 ? z0 - z : Math.max(0, z - (z0 + d - 1));
+                int vzd = Math.max(dx, dz);
+                if (vzd == 0) continue; // půdorys stavby
+                if (!level.isLoaded(p.set(x, 0, z))) continue;
+                int cil = zem - (vzd - 1);
+                int y = zem(level, x, z);
+                if (y >= cil || cil - y > NASEP_MAX) continue;
+                BlockState vrch = level.getBlockState(p.set(x, y, z));
+                if (!prirodniPovrch(vrch)) continue;
+                boolean volno = true;
+                for (int yy = y + 1; yy <= cil && volno; yy++) volno = nevadi(level.getBlockState(p.set(x, yy, z)));
+                if (!volno) continue;
+                BlockState vypln = vrch.is(Blocks.GRASS_BLOCK) || vrch.is(Blocks.PODZOL) || vrch.is(Blocks.MYCELIUM)
+                        ? Blocks.DIRT.defaultBlockState() : vrch;
+                for (int yy = y; yy < cil; yy++) level.setBlock(p.set(x, yy, z), vypln, Block.UPDATE_CLIENTS);
+                level.setBlock(p.set(x, cil, z), vrch, Block.UPDATE_CLIENTS);
+                BlockState nad = level.getBlockState(p.set(x, cil + 1, z));
+                if (!nad.isAir() && nevadi(nad) && !nad.canSurvive(level, p)) level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+        }
     }
 
     private static boolean prirodniPovrch(BlockState st) {
