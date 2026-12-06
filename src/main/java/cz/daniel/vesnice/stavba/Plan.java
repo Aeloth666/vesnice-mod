@@ -41,14 +41,16 @@ public final class Plan {
             for (int z = 0; z < d; z++) {
                 int i = x + z * w;
                 int teren = st.zaklad().get(i);
-                // dno sloupce: nejnižší pevný blok šablony, jinak úroveň terénu domu
-                int dno = nejnizsiPevny[i] == Integer.MAX_VALUE ? uroven : Math.min(nejnizsiPevny[i], uroven);
-                for (int y = teren + 1; y < roh.getY() + dno; y++) {
-                    zaklad.add(new Krok(new BlockPos(roh.getX() + x, y, roh.getZ() + z), zakladovyBlok, false));
-                }
-                // prázdný sloupec (roh ohrady, okraj záhonu): jen dorovnat díru pod úrovní terénu, trávu nepřepisovat
-                if (nejnizsiPevny[i] == Integer.MAX_VALUE && roh.getY() + uroven > teren) {
-                    zaklad.add(new Krok(new BlockPos(roh.getX() + x, roh.getY() + uroven, roh.getZ() + z), zakladovyBlok, false));
+                // Základ: od terénu nahoru až po vrstvu terénu stavby (včetně), nebo po nejnižší blok šablony,
+                // když začíná níž. Vrstva terénu musí být plná i tam, kde v ní šablona nic nemá (u vanilla
+                // domů s vchodem ve vrstvě 0 leží terén pod šablonou) – jinak zůstane pod domem / schody díra.
+                int prazdny = nejnizsiPevny[i] == Integer.MAX_VALUE ? 1 : 0;
+                int strop = roh.getY() + Math.min(nejnizsiPevny[i] == Integer.MAX_VALUE ? Integer.MAX_VALUE - 1 : nejnizsiPevny[i], uroven + 1);
+                for (int y = teren + 1; y < strop; y++) {
+                    // vrch prázdného sloupce (dvorek, roh ohrady) je vidět – tráva, ne hlína
+                    boolean vrch = prazdny == 1 && y == strop - 1 && !zakladovyBlok.is(Blocks.SANDSTONE);
+                    zaklad.add(new Krok(new BlockPos(roh.getX() + x, y, roh.getZ() + z),
+                            vrch ? Blocks.GRASS_BLOCK.defaultBlockState() : zakladovyBlok, false));
                 }
                 // nad úrovní terénu vše, co šablona nedefinuje, vyklidit (tráva, hrbol terénu)
                 for (int y = uroven + 1; y < sy; y++) {
