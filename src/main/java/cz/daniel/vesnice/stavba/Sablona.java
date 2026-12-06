@@ -92,7 +92,7 @@ public final class Sablona {
             List<Identifier> domy = new ArrayList<>(), ostatni = new ArrayList<>();
             server.getResourceManager().listResources(slozka, id -> id.getPath().endsWith(".nbt")).keySet().forEach(res -> {
                 String jmeno = res.getPath().substring(slozka.length() + 1, res.getPath().length() - 4);
-                if (jmeno.contains("meeting_point")) return;
+                if (jmeno.contains("meeting_point") || jmeno.contains("accessory")) return; // zvon / jen dekorace (záhon)
                 Identifier id = Identifier.fromNamespaceAndPath(res.getNamespace(), "village/" + t + "/houses/" + jmeno);
                 (jmeno.matches(".*_(small|medium|big)_house_[0-9]+") ? domy : ostatni).add(id);
             });
