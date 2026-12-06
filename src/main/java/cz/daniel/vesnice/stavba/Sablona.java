@@ -60,11 +60,13 @@ public final class Sablona {
 
     /**
      * Vrstva šablony, která leží v úrovni terénu (nahradí vrchní blok trávy).
-     * Vanilla jigsaw vchod stojí jeden blok nad terénem (pod ním je hlína / cesta / písek), proto vchod − 1;
-     * když je vchod ve vrstvě 0 (malé domy, farmy, vlastní budovy, zahrádky), je terénem vrstva 0.
+     * Vanilla jigsaw vchod stojí vždy jeden blok NAD terénem (jako při generování vesnice), proto vchod − 1 –
+     * u vchodu ve vrstvě 0 je to −1: malé domy, farmy a záhony stojí NA trávě (podlaha o blok výš, ke dveřím schod).
+     * Vlastní budovy, zahrádky a náměstí mají terén ve vrstvě 0.
      */
     public int uroven() {
-        return Math.max(0, vchod.getY() - 1);
+        if (jeVlastni(id) || jeZahradka(id) || jeNamesti(id)) return 0;
+        return vchod.getY() - 1;
     }
 
     /** Typy vanilla vesnic (složky v data/minecraft/structure/village). */

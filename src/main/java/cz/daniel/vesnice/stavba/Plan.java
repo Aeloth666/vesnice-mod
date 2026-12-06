@@ -46,7 +46,8 @@ public final class Plan {
                 for (int y = teren + 1; y < roh.getY() + dno; y++) {
                     zaklad.add(new Krok(new BlockPos(roh.getX() + x, y, roh.getZ() + z), zakladovyBlok, false));
                 }
-                if (nejnizsiPevny[i] == Integer.MAX_VALUE) {
+                // prázdný sloupec (roh ohrady, okraj záhonu): jen dorovnat díru pod úrovní terénu, trávu nepřepisovat
+                if (nejnizsiPevny[i] == Integer.MAX_VALUE && roh.getY() + uroven > teren) {
                     zaklad.add(new Krok(new BlockPos(roh.getX() + x, roh.getY() + uroven, roh.getZ() + z), zakladovyBlok, false));
                 }
                 // nad úrovní terénu vše, co šablona nedefinuje, vyklidit (tráva, hrbol terénu)
