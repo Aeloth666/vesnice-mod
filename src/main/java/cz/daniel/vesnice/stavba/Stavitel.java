@@ -365,6 +365,7 @@ public final class Stavitel {
             Optional<Stavba> st = najdi(server, level, z);
             if (st.isPresent()) {
                 data.zahaj(st.get());
+                POSLEDNI.put(z.id(), st.get().sablona());
                 NEUSPECH.remove(z.id());
                 NEUSPECHU.remove(z.id());
                 aktivni++;
@@ -399,6 +400,16 @@ public final class Stavitel {
         skupiny.values().removeIf(List::isEmpty);
         if (skupiny.isEmpty()) return Optional.empty();
         for (List<Identifier> l : skupiny.values()) Collections.shuffle(l, rnd);
+        // Ohrady pro zvířata: v běžném výběru jen se šancí SANCE_OHRADY (jinak až úplně nakonec)
+        // a nikdy dvě po sobě v jedné zóně.
+        boolean ohradaMinule = jeOhrada(POSLEDNI.get(z.id()));
+        boolean ohradaTed = !ohradaMinule && rnd.nextDouble() < SANCE_OHRADY;
+        for (List<Identifier> l : skupiny.values()) {
+            if (ohradaMinule) l.removeIf(Stavitel::jeOhrada);
+            else if (!ohradaTed) l.sort(Comparator.comparingInt(id -> jeOhrada(id) ? 1 : 0)); // stabilní – zbytek zůstane zamíchaný
+        }
+        skupiny.values().removeIf(List::isEmpty);
+        if (skupiny.isEmpty()) return Optional.empty();
 
         // vážený výběr preferované skupiny; když nikam nepasuje, zkusí se další
         List<String> klice = new ArrayList<>(skupiny.keySet());
@@ -432,7 +443,7 @@ public final class Stavitel {
         }
         // náhodně (pestrost), ohrady pro zvířata až na konec – jinak by jako nejmenší vyhrávaly pořád
         Collections.shuffle(zbytek, rnd);
-        zbytek.sort(Comparator.comparingInt(s -> s.id.getPath().contains("animal_pen") ? 1 : 0));
+        zbytek.sort(Comparator.comparingInt(s -> jeOhrada(s.id) ? 1 : 0));
         for (Sablona s : zbytek) {
             if (pokusu >= MAX_POKUSU) break;
             int[] r = rozmery(s);
@@ -443,6 +454,15 @@ public final class Stavitel {
             nevesla.add(r);
         }
         return Optional.empty();
+    }
+
+    /** Šance, že při běžném výběru přijde na řadu i ohrada pro zvířata (jinak až když se nic jiného nevejde). */
+    private static final double SANCE_OHRADY = 0.2;
+    /** Poslední zahájená stavba v zóně (jen v paměti) – kvůli „ne dvě ohrady po sobě“. */
+    private static final Map<Integer, Identifier> POSLEDNI = new HashMap<>();
+
+    private static boolean jeOhrada(Identifier id) {
+        return id != null && id.getPath().contains("animal_pen");
     }
 
     /** Půdorys bez ohledu na otočení: [kratší strana, delší strana]. */
