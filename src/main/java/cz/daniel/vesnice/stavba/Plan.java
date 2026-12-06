@@ -20,7 +20,7 @@ public final class Plan {
         int sx = s.velikost.getX(), sy = s.velikost.getY(), sz = s.velikost.getZ();
         int w = Stavba.sirka(st.rotace(), sx, sz), d = Stavba.hloubka(st.rotace(), sx, sz);
         BlockPos roh = st.roh();
-        int uroven = s.vchod.getY(); // vrstva šablony v úrovni terénu
+        int uroven = st.urovenSablony(s); // vrstva šablony v úrovni terénu
 
         // otočené bloky šablony
         Map<BlockPos, BlockState> dum = new HashMap<>();

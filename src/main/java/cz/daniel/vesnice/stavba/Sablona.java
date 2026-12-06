@@ -31,22 +31,40 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class Sablona {
     public record Blok(BlockPos pos, BlockState stav) {}
 
+    /** Místo pro zvíře z vanilla jigsaw bloku (pool village/common/animals, sheep, cats…); zvíře stojí NAD ním. */
+    public record Zvire(BlockPos pos, String pool) {}
+
     public final Identifier id;
     public final Vec3i velikost;
     public final List<Blok> bloky;
-    /** Pozice jigsaw "building_entrance" – vrstva, která leží v úrovni terénu. */
+    /** Pozice jigsaw "building_entrance" (vanilla: jeden blok NAD terénem); u vlastních budov a zahrádek ve vrstvě 0. */
     public final BlockPos vchod;
     /** Směr ven z domu (od vchodu k ulici). */
     public final Direction ven;
     public final int postele;
+    public final List<Zvire> zvirata;
 
     private Sablona(Identifier id, Vec3i velikost, List<Blok> bloky, BlockPos vchod, Direction ven, int postele) {
+        this(id, velikost, bloky, vchod, ven, postele, List.of());
+    }
+
+    private Sablona(Identifier id, Vec3i velikost, List<Blok> bloky, BlockPos vchod, Direction ven, int postele, List<Zvire> zvirata) {
         this.id = id;
         this.velikost = velikost;
         this.bloky = bloky;
         this.vchod = vchod;
         this.ven = ven;
         this.postele = postele;
+        this.zvirata = zvirata;
+    }
+
+    /**
+     * Vrstva šablony, která leží v úrovni terénu (nahradí vrchní blok trávy).
+     * Vanilla jigsaw vchod stojí jeden blok nad terénem (pod ním je hlína / cesta / písek), proto vchod − 1;
+     * když je vchod ve vrstvě 0 (malé domy, farmy, vlastní budovy, zahrádky), je terénem vrstva 0.
+     */
+    public int uroven() {
+        return Math.max(0, vchod.getY() - 1);
     }
 
     /** Typy vanilla vesnic (složky v data/minecraft/structure/village). */
@@ -315,6 +333,7 @@ public final class Sablona {
         BlockPos vchod = null;
         Direction ven = Direction.NORTH;
         int postele = 0;
+        List<Zvire> zvirata = new ArrayList<>();
         ListTag seznam = nbt.getListOrEmpty("blocks");
         for (int i = 0; i < seznam.size(); i++) {
             CompoundTag b = seznam.getCompoundOrEmpty(i);
@@ -326,6 +345,10 @@ public final class Sablona {
                 if (j.getStringOr("name", "").endsWith("building_entrance") && vchod == null) {
                     vchod = pos;
                     ven = st.getValue(JigsawBlock.ORIENTATION).front();
+                }
+                String pool = j.getStringOr("pool", "");
+                if (pool.endsWith("animals") || pool.endsWith("sheep") || pool.endsWith("cats")) {
+                    zvirata.add(new Zvire(pos, pool.substring(pool.lastIndexOf('/') + 1)));
                 }
                 st = parsujStav(bloky, j.getStringOr("final_state", "minecraft:air"));
             }
@@ -340,7 +363,7 @@ public final class Sablona {
             vchod = vc[0];
             ven = vn[0];
         }
-        return new Sablona(id, t.getSize(), List.copyOf(out), vchod, ven, postele);
+        return new Sablona(id, t.getSize(), List.copyOf(out), vchod, ven, postele, List.copyOf(zvirata));
     }
 
     private static BlockState parsujStav(HolderLookup<Block> bloky, String s) {

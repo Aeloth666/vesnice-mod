@@ -17,9 +17,10 @@ import java.util.List;
  *
  * @param roh    světová pozice rohu (min X/Z) otočeného půdorysu, Y = vrstva 0 šablony
  * @param zaklad výška vrchního bloku terénu v každém sloupci půdorysu (řádky po X, pak Z), změřená při zahájení
+ * @param uroven vrstva šablony v úrovni terénu, se kterou byla stavba zahájena; -1 = stará stavba (vrstva vchodu)
  */
 public record Stavba(int zonaId, ResourceKey<Level> dimenze, BlockPos zvon, Identifier sablona,
-                     Rotation rotace, BlockPos roh, List<Integer> zaklad, int krok) {
+                     Rotation rotace, BlockPos roh, List<Integer> zaklad, int krok, int uroven) {
 
     public static final Codec<Stavba> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.INT.fieldOf("zona").forGetter(Stavba::zonaId),
@@ -29,11 +30,17 @@ public record Stavba(int zonaId, ResourceKey<Level> dimenze, BlockPos zvon, Iden
             Rotation.CODEC.fieldOf("rotace").forGetter(Stavba::rotace),
             BlockPos.CODEC.fieldOf("roh").forGetter(Stavba::roh),
             Codec.INT.listOf().fieldOf("zaklad").forGetter(Stavba::zaklad),
-            Codec.INT.fieldOf("krok").forGetter(Stavba::krok)
+            Codec.INT.fieldOf("krok").forGetter(Stavba::krok),
+            Codec.INT.optionalFieldOf("uroven", -1).forGetter(Stavba::uroven)
     ).apply(i, Stavba::new));
 
     public Stavba sKrokem(int k) {
-        return new Stavba(zonaId, dimenze, zvon, sablona, rotace, roh, zaklad, k);
+        return new Stavba(zonaId, dimenze, zvon, sablona, rotace, roh, zaklad, k, uroven);
+    }
+
+    /** Vrstva šablony v úrovni terénu; rozestavěné stavby ze starší verze modu si nechají původní výpočet. */
+    public int urovenSablony(Sablona s) {
+        return uroven >= 0 ? uroven : s.vchod.getY();
     }
 
     // ---- geometrie otočení (pivot 0,0 jako StructureTemplate.transform, pak posun do kladných čísel) ----

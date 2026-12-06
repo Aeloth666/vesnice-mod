@@ -12,6 +12,8 @@ Serverový mod pro **Minecraft 26.3 (Fabric)**: vanilla vesnice samy postupně r
 - **Postupná stavba** – budovy rostou blok po bloku (rychlost nastavitelná), stavba přežije restart serveru a pokračuje, když se chunk znovu načte.
 - **Vanilla budovy podle biomu** (pláně, poušť, savana, sníh, tajga): obytné domy, řemesla, farmy, ohrady, chrámy…
 - **Vesničané** – po dostavění domu se ke každé posteli nastěhuje vesničan.
+- **Zvířata** – ohrady, stáje, pastýř a řeznictví dostanou zvířata (páry krav, prasat, ovcí, občas koně), u domů občas kočka.
+- **Železní golemi** – po každé dostavěné budově vesnice doplní golemy: 1 na každých 10 vesničanů (nejvýš 3), objeví se u zvonu.
 - **Zahrádky** – zeleninové (pole, voda, kompostér) i květinové, s plotem a brankou.
 - **Cesty** – 3 bloky široké cesty od dveří k nejbližší existující cestě (mění jen trávu a hlínu, nic nebourá).
 - **Vlastní budovy** – druhou hůlkou označíš budovu, kterou jsi postavil, a uložíš ji do vlastní skupiny.
@@ -100,7 +102,7 @@ Najednou staví nejvýš 3 vesnice, každá jednu budovu.
 ## Dobré vědět
 
 - Data (zóny, rozestavěné budovy, nastavení, seznam vlastních budov) jsou uložená ve světě v `dimensions/minecraft/overworld/data/vesnice/zony.dat`; šablony vlastních budov v `generated/vesnice/structures/vlastni/`. Přenášejí se se světem.
-- Když zóna nenajde volné místo (je plná), zkouší to znovu za 1, 5 a pak každých 15 minut.
+- Když se do zóny žádná budova nevejde, zkusí nejdřív menší budovy; pak to zkouší znovu za 20 s, 2 a 5 minut, potom každých 15 minut.
 - WorldEdit `//undo` stavby modu nevrací.
 - Zvon vesnice nerozbíjej – vesnice bez zvonu přestane stavět.
 

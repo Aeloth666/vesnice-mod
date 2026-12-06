@@ -30,8 +30,10 @@ Serverový Fabric mod pro Minecraft **26.3**: vanilla vesnice postupně staví n
 - Skupiny budov: vestavěné `domy`, `zahradky`, `remesla` + vlastní pojmenované skupiny (vlastní budova smí jít i do vestavěné). Vlastní budovy se staví v každém biomu. Váhy: domy 0,5, zahrádky 0,15, řemesla 0,35, vlastní skupina 0,3 – normalizované přes povolené.
 - `/vesnice typy <id> <skupiny…>` – které skupiny zóna staví (`vse` = všechny, výchozí). `/vesnice budova seznam|smazat|skupina`.
 - Všechny příkazy mají našeptávač (id zón, jména budov, skupiny).
-- Plná zóna (nenašla místo): další pokus za 1, 5, pak každých 15 min; do logu jen první neúspěch. Změna budov/skupin/typů zón → zkusit hned.
+- Hledání: 3 budovy podle vah, pak zbytek od nejmenší (přeskočit budovy ≥ té, co se nevešla), max 15 pokusů. Plná zóna: další pokus za 20 s, 2, 5, pak každých 15 min; do logu jen první neúspěch.
+- Úroveň terénu u vanilla šablon = vrstva POD jigsaw vchodem (vchod − 1, min. 0); Stavba si ji ukládá (pole `uroven`, staré stavby −1). Zvířata podle jigsaw poolů animals/butcher_animals/sheep (2 kusy), cats (občas 1). Změna budov/skupin/typů zón → zkusit hned.
 - Květiny, vysoké květiny a sazenice = jako tráva (stavba je odstraní, nejsou překážka ani „povrch“). Po dostavění se přepočítá tvar bloků (ploty, zdi, tabule se napojí).
+- Železní golemi: po dostavění budovy doplnit do 1 + vesničanů/10 (max 3) v okruhu 48 od zvonu, spawn u zvonu na volném místě; existující golemi se počítají.
 
 ## Známá rizika
 1. Stavba přes nenačtený chunk – stav stavby perzistovat, pokračovat po načtení.

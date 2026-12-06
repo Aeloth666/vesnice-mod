@@ -16,6 +16,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -24,6 +25,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
 
 import java.util.*;
 
@@ -34,7 +36,10 @@ import java.util.*;
 public final class Stavitel {
     private static final int INTERVAL_ZAHAJENI = 40;        // ticků
     /** Plná zóna: další pokus za 1, 5, pak každých 15 minut (hledání místa není zadarmo). */
-    private static final int[] PAUZY_PO_NEUSPECHU = {20 * 60, 20 * 60 * 5, 20 * 60 * 15};
+    private static final int[] PAUZY_PO_NEUSPECHU = {20 * 20, 20 * 60 * 2, 20 * 60 * 5, 20 * 60 * 15};
+    /** Kolik budov se zkusí v pořadí podle vah, než se přejde na menší; a kolik nejvýš celkem za jedno hledání. */
+    private static final int PREFEROVANYCH = 3, MAX_POKUSU = 15;
+    private static final int VESNICANU_NA_GOLEMA = 10, MAX_GOLEMU = 3;
     private static final int MAX_KANDIDATU = 800;
     private static final int MAX_DELKA_CESTY = 96;
     private static final int DOSAH_HLEDANI_CESTY = 48;
@@ -152,6 +157,8 @@ public final class Stavitel {
                 if (EntityTypes.VILLAGER.spawn(level, kr.pos(), EntitySpawnReason.MOB_SUMMONED) != null) lide++;
             }
         }
+        int zvirat = nastehujZvirata(level, s, sab);
+        int golemu = doplnGolemy(level, s.zvon());
         BlockPos vchod = s.roh().offset(Stavba.otoc(s.rotace(), sab.vchod, sab.velikost.getX(), sab.velikost.getZ()));
         Direction ven = s.rotace().rotate(sab.ven);
         int cesta = polozCestu(level, vchod.relative(ven), s.zvon());
@@ -160,8 +167,75 @@ public final class Stavitel {
         PLANY.remove(Klic.z(s));
         DLUH.remove(s.zonaId());
         String jmeno = kratke(s.sablona());
-        VesniceMod.LOG.info("Vesnice: zóna #{} dostavěla {} u {} (vesničanů {}, cesta {} bloků)", s.zonaId(), jmeno, vchod, lide, cesta);
-        oznam(level, s.zvon(), "Zóna #" + s.zonaId() + ": hotovo – " + jmeno + (lide > 0 ? ", nastěhovalo se " + lide + " vesničanů" : ""));
+        VesniceMod.LOG.info("Vesnice: zóna #{} dostavěla {} u {} (vesničanů {}, zvířat {}, cesta {} bloků)", s.zonaId(), jmeno, vchod, lide, zvirat, cesta);
+        oznam(level, s.zvon(), "Zóna #" + s.zonaId() + ": hotovo – " + jmeno
+                + (lide > 0 ? ", nastěhovalo se " + lide + " vesničanů" : "")
+                + (zvirat > 0 ? ", zvířat: " + zvirat : "")
+                + (golemu > 0 ? ", přišel železný golem" + (golemu > 1 ? " (" + golemu + ")" : "") : ""));
+    }
+
+    /** Dosah vesnice kolem zvonu pro počítání vesničanů a golemů. */
+    private static final int DOSAH_VESNICE = 48;
+
+    /**
+     * Ochrana vesnice: 1 železný golem na každých 10 vesničanů (začíná od prvního vesničana), nejvýš 3.
+     * Golemy, které tu už jsou (vanilla i od hráčů), se započítají. Nový se objeví u zvonu na volném místě.
+     */
+    public static int doplnGolemy(ServerLevel level, BlockPos zvon) {
+        AABB box = new AABB(zvon).inflate(DOSAH_VESNICE);
+        int lidi = level.getEntities(EntityTypes.VILLAGER, box, e -> e.isAlive()).size();
+        if (lidi == 0) return 0;
+        int chci = Math.min(MAX_GOLEMU, 1 + lidi / VESNICANU_NA_GOLEMA);
+        int je = level.getEntities(EntityTypes.IRON_GOLEM, box, e -> e.isAlive()).size();
+        int pridano = 0;
+        var rnd = level.getRandom();
+        for (int pokus = 0; je + pridano < chci && pokus < 30; pokus++) {
+            int x = zvon.getX() + rnd.nextInt(13) - 6, z = zvon.getZ() + rnd.nextInt(13) - 6;
+            if (!level.isLoaded(new BlockPos(x, 0, z))) continue;
+            int y = zem(level, x, z);
+            BlockState pod = level.getBlockState(new BlockPos(x, y, z));
+            if (!pod.getFluidState().isEmpty() || !pod.isCollisionShapeFullBlock(level, new BlockPos(x, y, z))) continue;
+            boolean volno = true;
+            for (int dx = -1; dx <= 1 && volno; dx++)
+                for (int dz = -1; dz <= 1 && volno; dz++)
+                    for (int dy = 1; dy <= 3 && volno; dy++)
+                        if (!level.getBlockState(new BlockPos(x + dx, y + dy, z + dz)).getCollisionShape(level, new BlockPos(x + dx, y + dy, z + dz)).isEmpty()) volno = false;
+            if (!volno) continue;
+            if (EntityTypes.IRON_GOLEM.spawn(level, new BlockPos(x, y + 1, z), EntitySpawnReason.MOB_SUMMONED) != null) pridano++;
+        }
+        return pridano;
+    }
+
+    /**
+     * Zvířata podle vanilla jigsaw bloků šablony (jako při generování vesnice): ohrady a stáje dostanou
+     * pár krav / prasat / ovcí / koní, pastýř ovce, řeznictví pár zvířat; kočka jen občas.
+     */
+    private static int nastehujZvirata(ServerLevel level, Stavba s, Sablona sab) {
+        var rnd = level.getRandom();
+        int pocet = 0;
+        for (Sablona.Zvire zv : sab.zvirata) {
+            List<EntityType<?>> druhy = switch (zv.pool()) {
+                case "animals" -> {
+                    EntityType<?>[] moznosti = {EntityTypes.COW, EntityTypes.PIG, EntityTypes.SHEEP, EntityTypes.COW,
+                            EntityTypes.PIG, EntityTypes.SHEEP, EntityTypes.HORSE};
+                    EntityType<?> t = moznosti[rnd.nextInt(moznosti.length)];
+                    yield List.of(t, t);
+                }
+                case "butcher_animals" -> {
+                    EntityType<?>[] moznosti = {EntityTypes.COW, EntityTypes.PIG, EntityTypes.SHEEP};
+                    EntityType<?> t = moznosti[rnd.nextInt(moznosti.length)];
+                    yield List.of(t, t);
+                }
+                case "sheep" -> List.of(EntityTypes.SHEEP, EntityTypes.SHEEP);
+                case "cats" -> rnd.nextInt(3) == 0 ? List.of(EntityTypes.CAT) : List.of();
+                default -> List.of();
+            };
+            BlockPos pos = s.roh().offset(Stavba.otoc(s.rotace(), zv.pos(), sab.velikost.getX(), sab.velikost.getZ())).above();
+            for (EntityType<?> t : druhy) {
+                if (t.spawn(level, pos, EntitySpawnReason.STRUCTURE) != null) pocet++;
+            }
+        }
+        return pocet;
     }
 
     /**
@@ -335,16 +409,37 @@ public final class Stavitel {
         for (Identifier id : skupiny.get(pref)) if (!poradi.contains(id)) poradi.add(id);
         for (String k : klice) for (Identifier id : skupiny.get(k)) if (!poradi.contains(id)) poradi.add(id);
 
+        // Nejdřív pár budov v pořadí podle vah (pestrost), pak zbytek od nejmenší – když se velká nevejde,
+        // hned se zkusí menší. Budova aspoň tak velká jako jiná, co se už nevešla, se přeskočí.
+        List<Sablona> zbytek = new ArrayList<>();
+        List<int[]> nevesla = new ArrayList<>();
         int pokusu = 0;
         for (Identifier id : poradi) {
-            if (pokusu >= 5) break;
             Optional<Sablona> s = Sablona.nacti(server, id);
             if (s.isEmpty()) continue;
+            if (pokusu >= PREFEROVANYCH) { zbytek.add(s.get()); continue; }
             pokusu++;
             Optional<Stavba> st = najdiMisto(level, z, s.get(), rnd);
             if (st.isPresent()) return st;
+            nevesla.add(rozmery(s.get()));
+        }
+        zbytek.sort(Comparator.comparingInt(s -> s.velikost.getX() * s.velikost.getZ()));
+        for (Sablona s : zbytek) {
+            if (pokusu >= MAX_POKUSU) break;
+            int[] r = rozmery(s);
+            if (nevesla.stream().anyMatch(n -> r[0] >= n[0] && r[1] >= n[1])) continue;
+            pokusu++;
+            Optional<Stavba> st = najdiMisto(level, z, s, rnd);
+            if (st.isPresent()) return st;
+            nevesla.add(r);
         }
         return Optional.empty();
+    }
+
+    /** Půdorys bez ohledu na otočení: [kratší strana, delší strana]. */
+    private static int[] rozmery(Sablona s) {
+        int a = s.velikost.getX(), b = s.velikost.getZ();
+        return new int[]{Math.min(a, b), Math.max(a, b)};
     }
 
     /** Váhy skupin: ~50 % domy, ~15 % zahrádky, ~35 % řemesla; vlastní skupina 0,3. Normalizuje se podle povolených. */
@@ -394,7 +489,7 @@ public final class Stavitel {
         if (kandidati.isEmpty()) DUVODY[4]++;
         if (rnd != null) Collections.shuffle(kandidati, rnd); // náhodné místo v zóně, ne řada u zvonu
         else kandidati.sort(Comparator.comparingDouble(Kandidat::vzdalenost)); // náměstí: co nejblíž středu
-        int uroven = s.vchod.getY();
+        int uroven = s.uroven();
         for (int i = 0; i < kandidati.size() && i < MAX_KANDIDATU; i++) {
             Kandidat k = kandidati.get(i);
             int w = Stavba.sirka(k.r(), sx, sz), d = Stavba.hloubka(k.r(), sx, sz);
@@ -402,7 +497,7 @@ public final class Stavitel {
             if (zaklad == null) continue;
             int vrch = zaklad.stream().mapToInt(Integer::intValue).max().orElseThrow();
             BlockPos roh = new BlockPos(k.x(), vrch - uroven, k.z());
-            return Optional.of(new Stavba(z.id(), z.dimenze(), zvon, s.id, k.r(), roh, zaklad, 0));
+            return Optional.of(new Stavba(z.id(), z.dimenze(), zvon, s.id, k.r(), roh, zaklad, 0, uroven));
         }
         return Optional.empty();
     }
