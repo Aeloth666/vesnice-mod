@@ -64,8 +64,14 @@ public final class Plan {
                     BlockState b = y == povrchY ? povrch : zakladovyBlok;
                     zaklad.add(new Krok(new BlockPos(roh.getX() + x, y, roh.getZ() + z), b, false));
                 }
+                // sloupec vyšší než terén stavby (stavba zarytá do svahu): nad úrovní se terén odkope (vzduch níž),
+                // a kde šablona vrstvu terénu nedefinuje, dostane odkrytý povrch trávu / písek místo hlíny či kamene
+                if (teren > povrchY && nejnizsiPevny[i] > uroven) {
+                    zaklad.add(new Krok(new BlockPos(roh.getX() + x, povrchY, roh.getZ() + z), povrch, false));
+                }
                 // nad úrovní terénu vše, co šablona nedefinuje, vyklidit (tráva, hrbol terénu)
-                for (int y = uroven + 1; y < sy; y++) {
+                // (i výš než šablona, když je stavba zarytá do svahu a terén sahá nad ni)
+                for (int y = uroven + 1; y < Math.max(sy, teren - roh.getY() + 1); y++) {
                     if (!dum.containsKey(new BlockPos(x, y, z))) {
                         vzduch.add(new Krok(new BlockPos(roh.getX() + x, roh.getY() + y, roh.getZ() + z), Blocks.AIR.defaultBlockState(), false));
                     }

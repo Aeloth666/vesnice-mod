@@ -44,6 +44,8 @@ public final class Stavitel {
     /** Kolik míst se nejvýš prověří za jedno hledání přes všechny budovy (plná zóna nesmí zaseknout tick). */
     private static final int MAX_KANDIDATU_CELKEM = 2500;
     private static int zbyvaKandidatu;
+    /** Kolik vhodných míst se porovná, než se vybere to nejrovnější. */
+    private static final int VHODNYCH_K_POROVNANI = 12;
     private static final int MAX_DELKA_CESTY = 96;
     private static final int DOSAH_HLEDANI_CESTY = 48;
     private static final int SIRKA_CESTY = 3;
@@ -497,17 +499,28 @@ public final class Stavitel {
         if (rnd != null) Collections.shuffle(kandidati, rnd); // náhodné místo v zóně, ne řada u zvonu
         else kandidati.sort(Comparator.comparingDouble(Kandidat::vzdalenost)); // náměstí: co nejblíž středu
         int uroven = s.uroven();
+        // Z prvních pár vhodných míst vybrat to, kde je nejmíň zemních prací (nejrovnější). Náměstí bere
+        // první (nejblíž středu). Stavba stojí na střední výšce půdorysu: kus se zarýpne, kus dosype –
+        // ne na nejvyšším bodě s 2–3 vrstvami hlíny pod sebou.
+        int vhodnych = 0, nejlepsiPrace = Integer.MAX_VALUE;
+        Stavba nejlepsi = null;
         for (int i = 0; i < kandidati.size() && i < MAX_KANDIDATU; i++) {
             if (zbyvaKandidatu-- <= 0) break;
             Kandidat k = kandidati.get(i);
             int w = Stavba.sirka(k.r(), sx, sz), d = Stavba.hloubka(k.r(), sx, sz);
             List<Integer> zaklad = proverMisto(level, k.x(), k.z(), w, d, sy, uroven);
             if (zaklad == null) continue;
-            int vrch = zaklad.stream().mapToInt(Integer::intValue).max().orElseThrow();
-            BlockPos roh = new BlockPos(k.x(), vrch - uroven, k.z());
-            return Optional.of(new Stavba(z.id(), z.dimenze(), zvon, s.id, k.r(), roh, zaklad, 0, uroven));
+            int[] vysky = zaklad.stream().mapToInt(Integer::intValue).sorted().toArray();
+            int zem = vysky[(vysky.length - 1) / 2]; // medián (dolní)
+            int prace = 0;
+            for (int v : vysky) prace += Math.abs(v - zem);
+            if (prace < nejlepsiPrace) {
+                nejlepsiPrace = prace;
+                nejlepsi = new Stavba(z.id(), z.dimenze(), zvon, s.id, k.r(), new BlockPos(k.x(), zem - uroven, k.z()), zaklad, 0, uroven);
+            }
+            if (rnd == null || prace == 0 || ++vhodnych >= VHODNYCH_K_POROVNANI) break;
         }
-        return Optional.empty();
+        return Optional.ofNullable(nejlepsi);
     }
 
     /**
@@ -554,9 +567,9 @@ public final class Stavitel {
     private static final int NASEP_DOSAH = 3, NASEP_MAX = 4;
 
     /**
-     * Náspy jako ve vanille („beard“): stavba stojí na nejvyšším místě půdorysu, takže na svahu by z nižší strany
-     * trčel holý základ. Kolem stavby se proto přírodní terén dosype do mírného svahu – v 1. pásu do výšky
-     * terénu pod stavbou, v každém dalším o blok níž. Mění jen přírodní povrch (ne cesty ani stavby)
+     * Náspy a odkopy („beard“): stavba stojí na střední výšce půdorysu, takže na svahu by z nižší strany trčel
+     * základ a z vyšší by terén zakrýval zdi. Kolem stavby se proto přírodní terén srovná do mírného svahu –
+     * v 1. pásu na výšku terénu pod stavbou, v každém dalším pásu smí být o blok výš / níž. Mění jen přírodní povrch (ne cesty ani stavby)
      * a jen sloupce, nad kterými je vzduch nebo tráva/květiny.
      */
     private static void nasypTeren(ServerLevel level, Stavba s, Sablona sab) {
@@ -574,9 +587,26 @@ public final class Stavitel {
                 if (!level.isLoaded(p.set(x, 0, z))) continue;
                 int cil = zem - (vzd - 1);
                 int y = zem(level, x, z);
-                if (y >= cil || cil - y > NASEP_MAX) continue;
                 BlockState vrch = level.getBlockState(p.set(x, y, z));
                 if (!prirodniPovrch(vrch)) continue;
+                int strop = zem + (vzd - 1); // výš už terén u stavby být nesmí (zakryl by dveře / okna)
+                if (y > strop && y - strop <= NASEP_MAX) {
+                    // odkop: jen přírodní terén a rostliny, shora dolů; povrch zůstane stejný (tráva / písek)
+                    boolean jde = true;
+                    for (int yy = y; yy > strop && jde; yy--) {
+                        BlockState st = level.getBlockState(p.set(x, yy, z));
+                        jde = prirodniPovrch(st) || st.is(Blocks.DIRT) || st.is(Blocks.COARSE_DIRT);
+                    }
+                    if (!jde) continue;
+                    for (int yy = y + 2; yy > y; yy--) { // rostliny na odkopaném sloupci (i vysoké květiny)
+                        BlockState nad = level.getBlockState(p.set(x, yy, z));
+                        if (!nad.isAir() && nevadi(nad)) level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    }
+                    for (int yy = y; yy > strop; yy--) level.setBlock(p.set(x, yy, z), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    level.setBlock(p.set(x, strop, z), vrch, Block.UPDATE_CLIENTS);
+                    continue;
+                }
+                if (y >= cil || cil - y > NASEP_MAX) continue;
                 boolean volno = true;
                 for (int yy = y + 1; yy <= cil && volno; yy++) volno = nevadi(level.getBlockState(p.set(x, yy, z)));
                 if (!volno) continue;

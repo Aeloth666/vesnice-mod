@@ -35,7 +35,7 @@ Serverový Fabric mod pro Minecraft **26.3**: vanilla vesnice postupně staví n
 - Úroveň terénu u vanilla šablon = vrstva POD jigsaw vchodem (vchod − 1), ale min. 0: domy/farmy s vchodem ve vrstvě 0 stojí přímo na zemi (zvednutí o blok jako ve vanille uživatel NECHCE – vypadalo to jako domy na hlíně). Vlastní budovy, zahrádky, náměstí = 0. Stavba si úroveň ukládá (pole `uroven`, staré stavby = Stavba.STARA). Vrstva terénu pod stavbou se zasype celá (vrch prázdného sloupce = tráva).
 - Květiny, vysoké květiny a sazenice = jako tráva (stavba je odstraní, nejsou překážka ani „povrch“). Po dostavění se přepočítá tvar bloků (ploty, zdi, tabule se napojí).
 - Železní golemi: po dostavění budovy doplnit do 1 + vesničanů/10 (max 3) v okruhu 48 od zvonu, spawn u zvonu na volném místě; existující golemi se počítají.
-- Náspy (beard): po dostavění dosypat přírodní terén kolem stavby do mírného svahu (pás 1 = výška terénu pod stavbou, dál o blok níž, dosah 3, max +4 na sloupec); cesty a stavby se nemění.
+- Výška stavby = MEDIÁN výšek terénu půdorysu (ne maximum – to dělalo 2–3 vrstvy hlíny); z až 12 vhodných míst se vybere to s nejmenšími zemními pracemi. Kolem stavby náspy i odkopy přírodního terénu do mírného svahu (pás n smí být ±(n−1) od terénu stavby, dosah 3, max 4 na sloupec); cesty a stavby se nemění. Terén v půdorysu nad úrovní stavby se odkope, odkrytý povrch = tráva/písek.
 
 ## Známá rizika
 1. Stavba přes nenačtený chunk – stav stavby perzistovat, pokračovat po načtení.
