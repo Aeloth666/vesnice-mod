@@ -409,8 +409,8 @@ public final class Stavitel {
         for (Identifier id : skupiny.get(pref)) if (!poradi.contains(id)) poradi.add(id);
         for (String k : klice) for (Identifier id : skupiny.get(k)) if (!poradi.contains(id)) poradi.add(id);
 
-        // Nejdřív pár budov v pořadí podle vah (pestrost), pak zbytek od nejmenší – když se velká nevejde,
-        // hned se zkusí menší. Budova aspoň tak velká jako jiná, co se už nevešla, se přeskočí.
+        // Nejdřív pár budov v pořadí podle vah, pak zbytek náhodně (ohrady až nakonec).
+        // Budova aspoň tak velká jako jiná, co se už nevešla, se přeskočí – zkouší se jen menší.
         List<Sablona> zbytek = new ArrayList<>();
         List<int[]> nevesla = new ArrayList<>();
         int pokusu = 0;
@@ -423,7 +423,9 @@ public final class Stavitel {
             if (st.isPresent()) return st;
             nevesla.add(rozmery(s.get()));
         }
-        zbytek.sort(Comparator.comparingInt(s -> s.velikost.getX() * s.velikost.getZ()));
+        // náhodně (pestrost), ohrady pro zvířata až na konec – jinak by jako nejmenší vyhrávaly pořád
+        Collections.shuffle(zbytek, rnd);
+        zbytek.sort(Comparator.comparingInt(s -> s.id.getPath().contains("animal_pen") ? 1 : 0));
         for (Sablona s : zbytek) {
             if (pokusu >= MAX_POKUSU) break;
             int[] r = rozmery(s);

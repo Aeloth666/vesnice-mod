@@ -102,7 +102,7 @@ Najednou staví nejvýš 3 vesnice, každá jednu budovu.
 ## Dobré vědět
 
 - Data (zóny, rozestavěné budovy, nastavení, seznam vlastních budov) jsou uložená ve světě v `dimensions/minecraft/overworld/data/vesnice/zony.dat`; šablony vlastních budov v `generated/vesnice/structures/vlastni/`. Přenášejí se se světem.
-- Když se do zóny žádná budova nevejde, zkusí nejdřív menší budovy; pak to zkouší znovu za 20 s, 2 a 5 minut, potom každých 15 minut.
+- Když se do zóny žádná budova nevejde, zkusí jiné menší budovy (ohrady pro zvířata až nakonec); pak to zkouší znovu za 20 s, 2 a 5 minut, potom každých 15 minut.
 - WorldEdit `//undo` stavby modu nevrací.
 - Zvon vesnice nerozbíjej – vesnice bez zvonu přestane stavět.
 
