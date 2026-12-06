@@ -653,8 +653,11 @@ public final class Stavitel {
     public static boolean nevadi(BlockState st) {
         if (st.isAir()) return true;
         if (!st.getFluidState().isEmpty()) return false;
-        return st.canBeReplaced() || st.is(BlockTags.SMALL_FLOWERS) || st.is(BlockTags.SAPLINGS)
-                || (st.is(BlockTags.REPLACEABLE_BY_TREES) && !st.is(BlockTags.LEAVES));
+        if (st.is(BlockTags.LEAVES)) return false;
+        // FLOWERS zahrnuje i polní kvítí (wildflowers), sedmikrásky (pink_petals) a vysoké květiny,
+        // které nejsou v SMALL_FLOWERS; chorus a květ kaktusu nejsou luční rostliny
+        boolean kvetina = st.is(BlockTags.FLOWERS) && !st.is(Blocks.CHORUS_FLOWER) && !st.is(Blocks.CACTUS_FLOWER);
+        return st.canBeReplaced() || kvetina || st.is(BlockTags.SAPLINGS) || st.is(BlockTags.REPLACEABLE_BY_TREES);
     }
 
     /** Y vrchního pevného bloku terénu (přeskočí trávu, květiny, sníh; listí ignoruje heightmapa). */
